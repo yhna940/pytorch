@@ -1297,12 +1297,11 @@ def _foreach_lerp_scalarlist(
     end_tensors: list[torch.Tensor],
     scalars: list[torch.types.Number],
 ) -> list[torch.Tensor]:
-    return aten._foreach_add.List(
-        start_tensors,
-        aten._foreach_mul.ScalarList(
-            aten._foreach_sub.List(end_tensors, start_tensors), scalars
-        ),
-    )
+    # Per-weight choice of base and weight. Same formula as _foreach_lerp_scalar.
+    return [
+        _foreach_lerp_scalar([start], [end], weight)[0]
+        for start, end, weight in zip(start_tensors, end_tensors, scalars)
+    ]
 
 
 @functools.cache

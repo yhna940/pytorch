@@ -1648,6 +1648,29 @@ class ForeachTests(TestCase):
         code = " ".join(code)
         self.assertIn("tl.fma", code, "Expected FMA to be used in generated code")
 
+    def test_foreach_lerp_scalarlist_stable_formula(self):
+        """|w| >= 0.5 must match eager, including lerp(1e30, 1, 1) == 1."""
+        from torch._inductor.decomposition import _foreach_lerp_scalarlist
+
+        devices = ["cpu"]
+        if HAS_GPU:
+            devices.append(GPU_TYPE)
+        for device in devices:
+            start = [torch.tensor([1e30, 3.0, -7.5], device=device)]
+            end = [torch.tensor([1.0, 3.0, 7.5], device=device)]
+            for weight in (1.0, 0.25):
+                eager = torch._foreach_lerp(start, end, [weight])
+                decomp = _foreach_lerp_scalarlist(start, end, [weight])
+                self.assertEqual(decomp, eager)
+
+            def fn(s, e):
+                return torch._foreach_lerp(s, e, [1.0])
+
+            eager = fn(start, end)
+            self.assertEqual(eager[0], end[0])
+            torch._dynamo.reset()
+            self.assertEqual(torch.compile(fn)(start, end), eager)
+
     @requires_gpu
     def test_foreach_sub(self):
         def fn(a, b):
